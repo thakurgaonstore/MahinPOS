@@ -1,0 +1,19 @@
+{
+  "name": "Mahin POS — সেলসম্যান ও শপ অ্যাপ",
+  "short_name": "Mahin POS",
+  "description": "স্মার্ট মোবাইল POS বিলিং, ইনভেন্টরি ও সেলসম্যান ড্যাশবোর্ড অ্যাপ",
+  "start_url": "/salesman-app",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#0f172a",
+  "background_color": "#0f172a",
+  "icons": [
+    {
+      "src": "/logo-icon.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

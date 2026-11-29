@@ -110,7 +110,11 @@ const Login = () => {
       const res = await loginStaff(shopCode, phone, password);
       if (res.success) {
         toast.success(`স্বাগতম, ${res.profile.name}!`);
-        navigate('/dashboard');
+        if (window.innerWidth <= 768) {
+          navigate('/salesman-app');
+        } else {
+          navigate('/dashboard');
+        }
       } else {
         toast.error(res.message);
       }
@@ -142,25 +146,43 @@ const Login = () => {
       }}>
         {/* Header */}
         <div style={{ textAlign: 'center', marginBottom: '28px' }}>
-          <div style={{
-            width: '56px',
-            height: '56px',
-            margin: '0 auto 16px',
-            borderRadius: '14px',
-            background: isSuperAdminPath 
-              ? 'linear-gradient(135deg, #ef4444, #f97316)' 
-              : 'linear-gradient(135deg, #2563eb, #38bdf8)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: '28px',
-            color: '#fff',
-            boxShadow: '0 8px 16px rgba(0,0,0,0.3)'
-          }}>
-            {isSuperAdminPath ? <MdAdminPanelSettings /> : <MdPointOfSale />}
-          </div>
+          {!isSuperAdminPath && customTenant?.logoUrl ? (
+            <div style={{
+              width: '72px',
+              height: '72px',
+              margin: '0 auto 14px',
+              borderRadius: '14px',
+              background: '#ffffff',
+              padding: '6px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              boxShadow: '0 8px 16px rgba(0,0,0,0.3)',
+              overflow: 'hidden'
+            }}>
+              <img src={customTenant.logoUrl} alt={customTenant.shopName || 'Shop Logo'} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+            </div>
+          ) : (
+            <div style={{
+              width: '56px',
+              height: '56px',
+              margin: '0 auto 16px',
+              borderRadius: '14px',
+              background: isSuperAdminPath 
+                ? 'linear-gradient(135deg, #ef4444, #f97316)' 
+                : 'linear-gradient(135deg, #2563eb, #38bdf8)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: '28px',
+              color: '#fff',
+              boxShadow: '0 8px 16px rgba(0,0,0,0.3)'
+            }}>
+              {isSuperAdminPath ? <MdAdminPanelSettings /> : <MdPointOfSale />}
+            </div>
+          )}
           <h2 style={{ fontSize: '22px', fontWeight: '800', color: '#ffffff', marginBottom: '6px' }}>
-            {isSuperAdminPath ? 'সুপার এডমিন লগইন' : 'দোকান ও পিওএস লগইন'}
+            {isSuperAdminPath ? 'সুপার এডমিন লগইন' : (customTenant?.shopName || 'দোকান ও পিওএস লগইন')}
           </h2>
           <p style={{ fontSize: '13px', color: '#94a3b8' }}>
             {isSuperAdminPath 

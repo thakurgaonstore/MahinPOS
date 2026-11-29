@@ -58,6 +58,35 @@ const POSTerminal = () => {
   const [customers, setCustomers] = useState([]);
   const [shopConfig, setShopConfig] = useState(null);
 
+  // Customizable Quick Menu (Pinned essential items + display limit)
+  const [pinnedProductIds, setPinnedProductIds] = useState(() => {
+    try {
+      const saved = localStorage.getItem(`posPinned_${shopId}`);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [menuLimit, setMenuLimit] = useState(() => {
+    return localStorage.getItem(`posMenuLimit_${shopId}`) || '6';
+  });
+
+  const togglePinProduct = (e, productId) => {
+    e.stopPropagation();
+    setPinnedProductIds((prev) => {
+      const next = prev.includes(productId)
+        ? prev.filter((id) => id !== productId)
+        : [productId, ...prev];
+      localStorage.setItem(`posPinned_${shopId}`, JSON.stringify(next));
+      return next;
+    });
+  };
+
+  const handleMenuLimitChange = (val) => {
+    setMenuLimit(val);
+    localStorage.setItem(`posMenuLimit_${shopId}`, val);
+  };
+
   // Cart state
   const [cart, setCart] = useState([]);
   const [pricingTier, setPricingTier] = useState('retail'); // 'retail' | 'wholesale' | 'dealer'
@@ -187,8 +216,8 @@ const POSTerminal = () => {
     return () => window.removeEventListener('keydown', handleKeys);
   });
 
-  // Filtered products list (Search 1000+ items instantly)
-  const filteredProducts = products.filter((p) => {
+  // Filtered products list (Search 1000+ items instantly; applies Quick Menu limit when not searching)
+  const matchingProducts = products.filter((p) => {
     const matchCat = selectedCategory === 'All' || p.category === selectedCategory;
     if (!matchCat) return false;
     if (!searchQuery.trim()) return true;
@@ -200,6 +229,25 @@ const POSTerminal = () => {
     const catMatch = (p.category || '').toLowerCase().includes(q);
     return nameMatch || barcodeMatch || skuMatch || catMatch;
   });
+
+  // Sort pinned essential items first, then by totalSold descending
+  const sortedMatchingProducts = [...matchingProducts].sort((a, b) => {
+    const aPinned = pinnedProductIds.includes(a.id) ? 1 : 0;
+    const bPinned = pinnedProductIds.includes(b.id) ? 1 : 0;
+    if (aPinned !== bPinned) return bPinned - aPinned;
+    return (Number(b.totalSold) || 0) - (Number(a.totalSold) || 0);
+  });
+
+  const isSearching = Boolean(searchQuery.trim());
+  const filteredProducts = isSearching
+    ? sortedMatchingProducts
+    : menuLimit === 'pinned'
+      ? (pinnedProductIds.length > 0
+          ? sortedMatchingProducts.filter((p) => pinnedProductIds.includes(p.id))
+          : sortedMatchingProducts.slice(0, 6))
+      : menuLimit === 'all'
+        ? sortedMatchingProducts
+        : sortedMatchingProducts.slice(0, Number(menuLimit) || 6);
 
   // Filtered customers by mobile number or name
   const filteredCustomers = customers.filter((c) => {
@@ -716,28 +764,57 @@ const POSTerminal = () => {
             </button>
           </div>
 
-          {/* Category Chips */}
-          <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '4px' }}>
-            {categories.map((cat) => (
-              <button
-                key={cat}
-                onClick={() => setSelectedCategory(cat)}
+          {/* Category Chips & Quick Menu Limit Selector */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '4px', flex: 1 }}>
+              {categories.map((cat) => (
+                <button
+                  key={cat}
+                  onClick={() => setSelectedCategory(cat)}
+                  style={{
+                    padding: '6px 14px',
+                    borderRadius: '20px',
+                    border: '1px solid',
+                    borderColor: selectedCategory === cat ? '#2563eb' : '#e2e8f0',
+                    background: selectedCategory === cat ? '#2563eb' : '#ffffff',
+                    color: selectedCategory === cat ? '#ffffff' : '#475569',
+                    fontSize: '13px',
+                    fontWeight: '600',
+                    cursor: 'pointer',
+                    whiteSpace: 'nowrap'
+                  }}
+                >
+                  {cat === 'All' ? 'সকল ক্যাটাগরি' : cat}
+                </button>
+              ))}
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+              <span style={{ fontSize: '11px', fontWeight: '700', color: '#64748b' }}>মেনু সংখ্যা:</span>
+              <select
+                value={menuLimit}
+                onChange={(e) => handleMenuLimitChange(e.target.value)}
+                title="POS স্ক্রিনে কয়টি দরকারি পণ্য দেখাবে তা নির্ধারণ করুন"
                 style={{
-                  padding: '6px 14px',
-                  borderRadius: '20px',
-                  border: '1px solid',
-                  borderColor: selectedCategory === cat ? '#2563eb' : '#e2e8f0',
-                  background: selectedCategory === cat ? '#2563eb' : '#ffffff',
-                  color: selectedCategory === cat ? '#ffffff' : '#475569',
-                  fontSize: '13px',
-                  fontWeight: '600',
+                  padding: '5px 10px',
+                  borderRadius: '8px',
+                  border: '1px solid #cbd5e1',
+                  background: '#f8fafc',
+                  fontSize: '12px',
+                  fontWeight: '700',
+                  color: '#0f172a',
                   cursor: 'pointer',
-                  whiteSpace: 'nowrap'
+                  outline: 'none'
                 }}
               >
-                {cat === 'All' ? 'সকল ক্যাটাগরি' : cat}
-              </button>
-            ))}
+                <option value="5">৫টি জরুরি</option>
+                <option value="6">৬টি জরুরি</option>
+                <option value="pinned">⭐ পিন করা ({pinnedProductIds.length})</option>
+                <option value="12">১২টি পণ্য</option>
+                <option value="24">২৪টি পণ্য</option>
+                <option value="all">সকল ({products.length})</option>
+              </select>
+            </div>
           </div>
         </div>
 
@@ -776,6 +853,34 @@ const POSTerminal = () => {
                   position: 'relative'
                 }}
               >
+                {/* Pin / Star Quick Menu Button */}
+                <button
+                  type="button"
+                  onClick={(e) => togglePinProduct(e, p.id)}
+                  title={pinnedProductIds.includes(p.id) ? 'কুইক মেনু থেকে আনপিন করুন' : 'জরুরি কুইক মেনুতে পিন (⭐) করে রাখুন'}
+                  style={{
+                    position: 'absolute',
+                    top: '8px',
+                    right: '8px',
+                    zIndex: 2,
+                    width: '26px',
+                    height: '26px',
+                    borderRadius: '50%',
+                    border: '1px solid',
+                    borderColor: pinnedProductIds.includes(p.id) ? '#f59e0b' : '#e2e8f0',
+                    background: pinnedProductIds.includes(p.id) ? '#fef3c7' : 'rgba(255,255,255,0.9)',
+                    color: pinnedProductIds.includes(p.id) ? '#d97706' : '#94a3b8',
+                    fontSize: '13px',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    padding: 0
+                  }}
+                >
+                  {pinnedProductIds.includes(p.id) ? '★' : '☆'}
+                </button>
+
                 {/* Image or Icon */}
                 <div style={{
                   height: '80px',

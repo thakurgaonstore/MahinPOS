@@ -28,7 +28,8 @@ import {
   MdAdminPanelSettings,
   MdAssignmentReturn,
   MdRequestQuote,
-  MdNotificationsActive
+  MdNotificationsActive,
+  MdPhoneAndroid
 } from 'react-icons/md';
 
 const DashboardLayout = () => {
@@ -45,16 +46,27 @@ const DashboardLayout = () => {
   const shopId = userProfile?.shopId || 'main-shop';
   const role = userProfile?.role || 'cashier';
 
-  // Load shop profile logo and title
+  // Realtime shop profile logo, name, and dynamic browser favicon/title
   useEffect(() => {
     if (!shopId) return;
-    getDoc(doc(db, 'shops', shopId)).then((snap) => {
+    const unsubShop = onSnapshot(doc(db, 'shops', shopId), (snap) => {
       if (snap.exists()) {
         const d = snap.data();
-        if (d.shopName || d.name) setShopName(d.shopName || d.name);
-        if (d.logoUrl) setShopLogo(d.logoUrl);
+        const name = d.shopName || d.name;
+        if (name) {
+          setShopName(name);
+          document.title = `${name} | স্মার্ট শপ ম্যানেজমেন্ট`;
+        }
+        setShopLogo(d.logoUrl || '');
+        if (d.logoUrl) {
+          const iconLink = document.querySelector("link[rel~='icon']");
+          if (iconLink) iconLink.href = d.logoUrl;
+        }
       }
-    }).catch(() => {});
+    }, (err) => {
+      console.warn("Shop profile listener warning:", err);
+    });
+    return () => unsubShop();
   }, [shopId]);
 
   const isSuperAdminUser = 
@@ -121,6 +133,7 @@ const DashboardLayout = () => {
   const navLinks = [
     { name: 'ড্যাশবোর্ড (Overview)', path: '/dashboard', icon: <MdDashboard />, show: true },
     { name: '⚡ POS বিলিং কাউন্টার', path: '/dashboard/pos', icon: <MdPointOfSale />, show: true },
+    { name: '📱 মোবাইল PWA অ্যাপ', path: '/salesman-app', icon: <MdPhoneAndroid />, show: true },
     { name: 'বিক্রয় ও ইনভয়েস', path: '/dashboard/sales', icon: <MdShoppingCart />, show: true },
     { name: '🔄 পণ্য রিটার্ন ও রিফান্ড', path: '/dashboard/returns', icon: <MdAssignmentReturn />, show: true },
     { name: 'পণ্য ও ইনভেন্টরি', path: '/dashboard/inventory', icon: <MdInventory />, show: true },
