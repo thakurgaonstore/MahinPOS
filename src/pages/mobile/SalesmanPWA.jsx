@@ -428,6 +428,7 @@ const SalesmanPWA = () => {
       setCreatedInvoice({ id: saleRef.id, ...saleData, createdAt: new Date() });
       setCart([]);
       setSelectedCustomer(null);
+      setCheckoutCustomerSearch('');
       setDiscountVal(0);
       setPaidAmount('');
       setIsCartOpen(false);
