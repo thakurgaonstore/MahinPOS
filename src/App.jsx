@@ -119,8 +119,8 @@ function App() {
                   <Route path="pos" element={<POSTerminal />} />
                   <Route path="sales" element={<SalesList />} />
                   <Route path="returns" element={<SalesList defaultTab="return" />} />
-                  <Route path="inventory" element={<ProductList />} />
-                  <Route path="low-stock" element={<LowStockAlerts />} />
+                  <Route path="inventory" element={<ProtectedRoute allowedRoles={['super_admin', 'shop_admin', 'manager', 'accountant']}><ProductList /></ProtectedRoute>} />
+                  <Route path="low-stock" element={<ProtectedRoute allowedRoles={['super_admin', 'shop_admin', 'manager', 'accountant']}><LowStockAlerts /></ProtectedRoute>} />
                   <Route path="barcodes" element={<ProtectedRoute allowedRoles={['super_admin', 'shop_admin', 'manager']}><BarcodePrintCenter /></ProtectedRoute>} />
                   <Route path="accounts" element={<ProtectedRoute allowedRoles={['super_admin', 'shop_admin', 'accountant']}><AccountsDashboard /></ProtectedRoute>} />
                   <Route path="expenses" element={<ProtectedRoute allowedRoles={['super_admin', 'shop_admin', 'accountant', 'manager']}><ExpenseManager /></ProtectedRoute>} />

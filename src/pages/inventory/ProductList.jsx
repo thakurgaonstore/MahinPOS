@@ -477,29 +477,31 @@ const ProductList = () => {
             <MdFileDownload size={18} color="#2563eb" /> এক্সপোর্ট ({selectedCategory})
           </button>
 
-          {/* Waste / Damaged / Internal Use Button */}
-          <button
-            onClick={() => {
-              setWasteProduct(null);
-              setIsWasteModalOpen(true);
-            }}
-            title="নষ্ট, মেয়াদোত্তীর্ণ বা স্টোরের নিজস্ব ব্যবহারের পণ্য স্টক থেকে বাদ দিন"
-            style={{
-              padding: '9px 14px',
-              borderRadius: '8px',
-              border: '1.5px solid #fecaca',
-              background: '#fff1f2',
-              color: '#be123c',
-              fontWeight: '700',
-              fontSize: '13px',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px'
-            }}
-          >
-            <MdWarning size={17} /> নষ্ট ও ইন্টারনাল ইউজ
-          </button>
+          {/* Waste / Damaged / Internal Use Button (Owner/Manager only) */}
+          {isOwnerOrManager && (
+            <button
+              onClick={() => {
+                setWasteProduct(null);
+                setIsWasteModalOpen(true);
+              }}
+              title="নষ্ট, মেয়াদোত্তীর্ণ বা স্টোরের নিজস্ব ব্যবহারের পণ্য স্টক থেকে বাদ দিন"
+              style={{
+                padding: '9px 14px',
+                borderRadius: '8px',
+                border: '1.5px solid #fecaca',
+                background: '#fff1f2',
+                color: '#be123c',
+                fontWeight: '700',
+                fontSize: '13px',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px'
+              }}
+            >
+              <MdWarning size={17} /> নষ্ট ও ইন্টারনাল ইউজ
+            </button>
+          )}
 
           {/* Excel Import (Owner/Manager only) */}
           {isOwnerOrManager && (
@@ -843,32 +845,31 @@ const ProductList = () => {
                           >
                             <MdLayers size={13} /> ব্যাচ
                           </button>
+                          {/* Waste / Damaged Button (Owner/Manager only) */}
+                          <button
+                            onClick={() => {
+                              setWasteProduct(p);
+                              setIsWasteModalOpen(true);
+                            }}
+                            title="নষ্ট, মেয়াদোত্তীর্ণ বা অভ্যন্তরীণ ব্যবহারের স্টক বাদ দিন"
+                            style={{
+                              padding: '5px 8px',
+                              background: '#fff1f2',
+                              border: '1px solid #fecaca',
+                              borderRadius: '6px',
+                              cursor: 'pointer',
+                              color: '#dc2626',
+                              fontSize: '11px',
+                              fontWeight: '700',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '3px'
+                            }}
+                          >
+                            <MdWarning size={13} /> ড্যামেজ/ইউজ
+                          </button>
                         </>
                       )}
-
-                      {/* Waste / Damaged Button */}
-                      <button
-                        onClick={() => {
-                          setWasteProduct(p);
-                          setIsWasteModalOpen(true);
-                        }}
-                        title="নষ্ট, মেয়াদোত্তীর্ণ বা অভ্যন্তরীণ ব্যবহারের স্টক বাদ দিন"
-                        style={{
-                          padding: '5px 8px',
-                          background: '#fff1f2',
-                          border: '1px solid #fecaca',
-                          borderRadius: '6px',
-                          cursor: 'pointer',
-                          color: '#dc2626',
-                          fontSize: '11px',
-                          fontWeight: '700',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '3px'
-                        }}
-                      >
-                        <MdWarning size={13} /> ড্যামেজ/ইউজ
-                      </button>
 
                       <button
                         onClick={() => setBarcodeProduct(p)}
