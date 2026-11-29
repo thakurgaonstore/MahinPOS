@@ -41,6 +41,9 @@ const DailyCashRegister = () => {
   const [openingCash, setOpeningCash] = useState(
     () => localStorage.getItem(`openingCash_${shopId}_${isOwnerOrManager ? 'owner' : staffKey}`) || '0'
   );
+  const [localResetMs, setLocalResetMs] = useState(
+    () => Number(localStorage.getItem(`shiftResetMs_${shopId}_${staffKey}`) || 0)
+  );
   const [sales, setSales] = useState([]);
   const [expenses, setExpenses] = useState([]);
   const [returnsList, setReturnsList] = useState([]);
@@ -133,7 +136,24 @@ const DailyCashRegister = () => {
     };
   }, [shopId, isOwnerOrManager]);
 
-  // Filter records to current salesman if not Owner/Manager
+  const getMillis = (ts) => {
+    if (!ts) return 0;
+    if (typeof ts.toMillis === 'function') return ts.toMillis();
+    if (ts.seconds) return ts.seconds * 1000;
+    const d = new Date(ts).getTime();
+    return Number.isNaN(d) ? 0 : d;
+  };
+
+  // Determine active shift start for salesman (resets right after each handover so next shift starts fresh)
+  const myHandovers = handovers.filter(
+    (h) => h.staffId === staffKey || h.staffName === staffDisplayName
+  );
+  const lastServerHandoverMs = myHandovers.length > 0 ? getMillis(myHandovers[0].createdAt) : 0;
+  const activeShiftStartMs = isOwnerOrManager
+    ? 0
+    : Math.max(lastServerHandoverMs, localResetMs);
+
+  // Filter records to current salesman AND current active shift if not Owner/Manager
   const isMyRecord = (rec) => {
     if (isOwnerOrManager) return true;
     const matchId = userProfile?.staffId && (rec.salesmanId === userProfile.staffId || rec.cashierId === userProfile.staffId);
@@ -143,7 +163,12 @@ const DailyCashRegister = () => {
       (rec.salesmanName === userProfile.name ||
         rec.cashierName === userProfile.name ||
         rec.recordedBy === userProfile.name);
-    return matchId || matchUid || matchName;
+    if (!(matchId || matchUid || matchName)) return false;
+    if (activeShiftStartMs > 0) {
+      const recMs = getMillis(rec.createdAt);
+      if (recMs > 0 && recMs <= activeShiftStartMs) return false;
+    }
+    return true;
   };
 
   const myTodaySales = sales.filter(isMyRecord);
@@ -238,7 +263,14 @@ const DailyCashRegister = () => {
         date: new Date().toISOString().slice(0, 10),
         createdAt: serverTimestamp()
       });
-      toast.success('ডিউটি রিপোর্ট সফলভাবে Shop Admin / Manager-এর ইনবক্সে পাঠানো হয়েছে!');
+      const nowMs = Date.now();
+      localStorage.setItem(`shiftResetMs_${shopId}_${staffKey}`, String(nowMs));
+      setLocalResetMs(nowMs);
+      if (!isOwnerOrManager) {
+        localStorage.setItem(`openingCash_${shopId}_${staffKey}`, '0');
+        setOpeningCash('0');
+      }
+      toast.success('ডিউটি রিপোর্ট ইনবক্সে পাঠানো হয়েছে এবং আপনার নতুন শিফট শুরু হয়েছে!');
       setHandoverNote('');
     } catch (err) {
       console.error('Handover error:', err);

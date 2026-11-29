@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   collection,
@@ -23,6 +23,8 @@ import { recordCustomerTransaction } from '../../utils/ledgerManager';
 import { sendShopSMS } from '../../utils/smsHelper';
 import QuickAddCustomerModal from '../../components/QuickAddCustomerModal';
 import InvoiceViewModal from '../invoices/InvoiceViewModal';
+const DailyCashRegister = lazy(() => import('../accounts/DailyCashRegister'));
+const SalesList = lazy(() => import('../invoices/SalesList'));
 import { toast } from 'react-hot-toast';
 import {
   MdHome,
@@ -42,7 +44,9 @@ import {
   MdClose,
   MdPersonAdd,
   MdPayment,
-  MdCheckCircle
+  MdCheckCircle,
+  MdAssignmentReturn,
+  MdPayments
 } from 'react-icons/md';
 
 const SalesmanPWA = () => {
@@ -598,6 +602,36 @@ const SalesmanPWA = () => {
             >
               <MdPointOfSale size={20} /> নতুন বিক্রয় শুরু করুন
             </button>
+
+            {/* Quick Access Grid for All Salesman Dashboard Features */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px' }}>
+              {[
+                { id: 'sales', label: 'বিক্রয় ও ইনভয়েস', sub: 'মেমো দেখুন ও প্রিন্ট', icon: <MdReceipt size={22} color="#2563eb" />, bg: '#eff6ff', border: '#bfdbfe' },
+                { id: 'returns', label: 'পণ্য রিটার্ন ও রিফান্ড', sub: 'রিটার্ন নিন ও টাকা ফেরত', icon: <MdAssignmentReturn size={22} color="#dc2626" />, bg: '#fef2f2', border: '#fecaca' },
+                { id: 'customers', label: 'গ্রাহক ও বাকি খাতা', sub: 'বাকি টাকা আদায় করুন', icon: <MdPeople size={22} color="#7c3aed" />, bg: '#f5f3ff', border: '#ddd6fe' },
+                { id: 'cash', label: 'দৈনিক ক্যাশ ও শিফট', sub: 'হিসাব ও রিপোর্ট জমা দিন', icon: <MdPayments size={22} color="#059669" />, bg: '#ecfdf5', border: '#a7f3d0' }
+              ].map((item) => (
+                <button
+                  key={item.id}
+                  onClick={() => setActiveTab(item.id)}
+                  style={{
+                    background: item.bg,
+                    border: `1px solid ${item.border}`,
+                    borderRadius: '14px',
+                    padding: '14px 12px',
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '4px'
+                  }}
+                >
+                  {item.icon}
+                  <div style={{ fontSize: '13px', fontWeight: '800', color: '#0f172a', marginTop: '4px' }}>{item.label}</div>
+                  <div style={{ fontSize: '11px', color: '#475569' }}>{item.sub}</div>
+                </button>
+              ))}
+            </div>
           </div>
         )}
 
@@ -744,7 +778,15 @@ const SalesmanPWA = () => {
         {/* TAB 3: MY SALES */}
         {activeTab === 'sales' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <h3 style={{ fontSize: '16px', fontWeight: '800', margin: '0 0 4px 0', color: '#0f172a' }}>আমার বিক্রয়সমূহ ({mySales.length})</h3>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+              <h3 style={{ fontSize: '16px', fontWeight: '800', margin: 0, color: '#0f172a' }}>আমার বিক্রয়সমূহ ({mySales.length})</h3>
+              <button
+                onClick={() => setActiveTab('returns')}
+                style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #fecaca', background: '#fef2f2', color: '#dc2626', fontSize: '12px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
+              >
+                <MdAssignmentReturn size={15} /> রিটার্ন ও রিফান্ড
+              </button>
+            </div>
             {mySales.slice(0, 50).map((s) => (
               <div
                 key={s.id}
@@ -815,6 +857,20 @@ const SalesmanPWA = () => {
             })}
           </div>
         )}
+
+        {/* TAB 5: RETURNS & REFUNDS */}
+        {activeTab === 'returns' && (
+          <Suspense fallback={<div style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>লোড হচ্ছে...</div>}>
+            <SalesList defaultTab="return" />
+          </Suspense>
+        )}
+
+        {/* TAB 6: CASH REGISTER & SHIFT HANDOVER */}
+        {activeTab === 'cash' && (
+          <Suspense fallback={<div style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>লোড হচ্ছে...</div>}>
+            <DailyCashRegister />
+          </Suspense>
+        )}
       </main>
 
       {/* Bottom Native-like Tab Bar */}
@@ -827,15 +883,16 @@ const SalesmanPWA = () => {
         background: '#ffffff',
         borderTop: '1px solid #e2e8f0',
         display: 'grid',
-        gridTemplateColumns: 'repeat(4, 1fr)',
+        gridTemplateColumns: 'repeat(5, 1fr)',
         padding: '6px 0',
         boxShadow: '0 -4px 12px rgba(0,0,0,0.06)'
       }}>
         {[
-          { id: 'home', label: 'ড্যাশবোর্ড', icon: <MdHome size={22} /> },
-          { id: 'pos', label: 'বিক্রি (POS)', icon: <MdPointOfSale size={22} /> },
-          { id: 'sales', label: 'মেমো', icon: <MdReceipt size={22} /> },
-          { id: 'customers', label: 'বাকি খাতা', icon: <MdPeople size={22} /> }
+          { id: 'home', label: 'ড্যাশবোর্ড', icon: <MdHome size={21} /> },
+          { id: 'pos', label: 'বিক্রি', icon: <MdPointOfSale size={21} /> },
+          { id: 'sales', label: 'মেমো', icon: <MdReceipt size={21} /> },
+          { id: 'customers', label: 'বাকি', icon: <MdPeople size={21} /> },
+          { id: 'cash', label: 'ক্যাশ/শিফট', icon: <MdPayments size={21} /> }
         ].map((tab) => {
           const active = activeTab === tab.id;
           return (
