@@ -1730,7 +1730,7 @@ const POSTerminal = () => {
                 পেমেন্ট মেথড নির্বাচন করুন
               </label>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(75px, 1fr))', gap: '6px' }}>
-                {['Cash', 'bKash', 'Nagad', 'Card', 'Agent Bank', 'Due'].map((method) => (
+                {['Cash', 'bKash', 'Nagad', 'Other MFS', 'Card', 'Agent Bank', 'Due'].map((method) => (
                   <button
                     key={method}
                     type="button"

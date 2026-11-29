@@ -40,6 +40,19 @@ function resolveAccountKey(paymentMethod = 'Cash') {
   }
   if (m.includes('bkash') || m.includes('বিকাশ')) return 'bkash';
   if (m.includes('nagad') || m.includes('নগদ')) return 'nagad';
+  if (
+    m.includes('mfs') ||
+    m.includes('rocket') ||
+    m.includes('রকেট') ||
+    m.includes('upay') ||
+    m.includes('উপায়') ||
+    m.includes('tap') ||
+    m.includes('ট্যাপ') ||
+    m.includes('mcash') ||
+    m.includes('surecash')
+  ) {
+    return 'other_mfs';
+  }
   if (m.includes('agent') || m.includes('এজেন্ট')) return 'agent_bank';
   if (m.includes('due') || m.includes('বাকি')) return null;
   return 'cash';

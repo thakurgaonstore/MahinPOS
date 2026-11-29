@@ -977,6 +977,7 @@ const SalesmanPWA = () => {
                   <option value="Cash">ক্যাশ (Cash)</option>
                   <option value="bKash">বিকাশ (bKash)</option>
                   <option value="Nagad">নগদ (Nagad)</option>
+                  <option value="Other MFS">অন্যান্য MFS (রকেট/উপায়)</option>
                   <option value="Card">ব্যাংক/কার্ড</option>
                   <option value="Due">সম্পূর্ণ বাকি (Due)</option>
                 </select>
@@ -1031,6 +1032,7 @@ const SalesmanPWA = () => {
                 <option value="Cash">ক্যাশ (Cash)</option>
                 <option value="bKash">বিকাশ (bKash)</option>
                 <option value="Nagad">নগদ (Nagad)</option>
+                <option value="Other MFS">অন্যান্য MFS</option>
                 <option value="Bank">ব্যাংক</option>
               </select>
               <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>

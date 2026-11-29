@@ -408,6 +408,7 @@ const CustomerDueLedger = () => {
                   <option value="Bank">ব্যাংক অ্যাকাউন্ট</option>
                   <option value="bKash">বিকাশ (bKash)</option>
                   <option value="Nagad">নগদ (Nagad)</option>
+                  <option value="Other MFS">অন্যান্য MFS (রকেট/উপায়)</option>
                   <option value="Agent Bank">এজেন্ট ব্যাংক</option>
                 </select>
               </div>

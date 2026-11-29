@@ -282,6 +282,7 @@ const ExpenseManager = () => {
                 <option value="bank">🏦 ব্যাংক অ্যাকাউন্ট</option>
                 <option value="bkash">📱 বিকাশ (bKash)</option>
                 <option value="nagad">🟠 নগদ (Nagad)</option>
+                <option value="other_mfs">📲 অন্যান্য MFS</option>
                 <option value="agent_bank">🏛️ এজেন্ট ব্যাংক</option>
               </select>
             </div>

@@ -62,6 +62,7 @@ const TransferFundModal = ({
     { label: '💵 ক্যাশ ➔ ফ্লেক্সিলোড', fromType: 'cash', toType: 'flexiload', note: 'ক্যাশ থেকে ফ্লেক্সিলোড সিম রিচার্জ ক্রয়' },
     { label: '📱 বিকাশ ➔ ব্যাংক', fromType: 'bkash', toType: 'bank', note: 'বিকাশ মার্চেন্ট থেকে ব্যাংক অ্যাকাউন্টে ট্রান্সফার' },
     { label: '🟠 নগদ ➔ ব্যাংক', fromType: 'nagad', toType: 'bank', note: 'নগদ ব্যালান্স ব্যাংকে জমা' },
+    { label: '📲 অন্যান্য MFS ➔ ব্যাংক', fromType: 'other_mfs', toType: 'bank', note: 'অন্যান্য MFS ব্যালান্স ব্যাংকে জমা' },
   ];
 
   const quickAmounts = [500, 1000, 2000, 5000, 10000, 20000, 50000];

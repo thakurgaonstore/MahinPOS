@@ -12,6 +12,7 @@ const AdjustBalanceModal = ({ isOpen, onClose, shopId, currentBalances, operator
     bank: currentBalances?.bank || 0,
     bkash: currentBalances?.bkash || 0,
     nagad: currentBalances?.nagad || 0,
+    other_mfs: currentBalances?.other_mfs || 0,
     agent_bank: currentBalances?.agent_bank || 0,
     flexiload: currentBalances?.flexiload || 0
   });

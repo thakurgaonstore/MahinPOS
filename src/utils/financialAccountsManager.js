@@ -61,6 +61,17 @@ export const ACCOUNT_KEYS = {
     iconType: 'mobile',
     description: 'মার্চেন্ট / পার্সোনাল নগদ ওয়ালেট ব্যালান্স'
   },
+  other_mfs: {
+    id: 'other_mfs',
+    nameBn: 'অন্যান্য MFS',
+    nameEn: 'Other MFS',
+    shortName: 'অন্যান্য MFS',
+    color: '#9333ea',
+    bgColor: '#faf5ff',
+    borderColor: '#e9d5ff',
+    iconType: 'mobile',
+    description: 'রকেট, উপায়, ট্যাপ, এমক্যাশ ও অন্যান্য মোবাইল ওয়ালেট'
+  },
   agent_bank: {
     id: 'agent_bank',
     nameBn: 'এজেন্ট ব্যাংক',
@@ -90,6 +101,7 @@ export const DEFAULT_BALANCES = {
   bank: 0,
   bkash: 0,
   nagad: 0,
+  other_mfs: 0,
   agent_bank: 0,
   flexiload: 0
 };
@@ -110,6 +122,7 @@ export const subscribeToAccountBalances = (shopId, callback) => {
         bank: Number(data.bank) || 0,
         bkash: Number(data.bkash) || 0,
         nagad: Number(data.nagad) || 0,
+        other_mfs: Number(data.other_mfs) || 0,
         agent_bank: Number(data.agent_bank) || 0,
         flexiload: Number(data.flexiload) || 0,
         updatedAt: data.updatedAt || null
@@ -260,6 +273,18 @@ export const creditAccountFromSale = async (shopId, paymentMethod, amount) => {
     targetAccount = 'bkash';
   } else if (m.includes('nagad') || m.includes('নগদ')) {
     targetAccount = 'nagad';
+  } else if (
+    m.includes('mfs') ||
+    m.includes('rocket') ||
+    m.includes('রকেট') ||
+    m.includes('upay') ||
+    m.includes('উপায়') ||
+    m.includes('tap') ||
+    m.includes('ট্যাপ') ||
+    m.includes('mcash') ||
+    m.includes('surecash')
+  ) {
+    targetAccount = 'other_mfs';
   } else if (m.includes('bank') || m.includes('card') || m.includes('কার্ড')) {
     targetAccount = 'bank';
   } else if (m.includes('agent') || m.includes('এজেন্ট')) {

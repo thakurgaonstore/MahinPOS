@@ -63,6 +63,7 @@ const AccountBalancesCardGrid = ({ shopId, userProfile, isOwner = true, showActi
     totalBankBalance +
     (Number(balances.bkash) || 0) +
     (Number(balances.nagad) || 0) +
+    (Number(balances.other_mfs) || 0) +
     (Number(balances.agent_bank) || 0) +
     (Number(balances.flexiload) || 0);
 
@@ -91,6 +92,7 @@ const AccountBalancesCardGrid = ({ shopId, userProfile, isOwner = true, showActi
       case 'bank': return <MdAccountBalance size={22} />;
       case 'bkash': return <MdPhoneAndroid size={22} />;
       case 'nagad': return <MdPhoneAndroid size={22} />;
+      case 'other_mfs': return <MdPhoneAndroid size={22} />;
       case 'agent_bank': return <MdStoreMallDirectory size={22} />;
       case 'flexiload': return <MdCellWifi size={22} />;
       default: return <MdPayments size={22} />;
@@ -414,6 +416,46 @@ const AccountBalancesCardGrid = ({ shopId, userProfile, isOwner = true, showActi
           )}
         </div>
 
+        {/* 4.5 Other MFS (Rocket, Upay, Tap, etc.) */}
+        <div style={{
+          background: '#ffffff',
+          borderRadius: '14px',
+          border: '1px solid #e9d5ff',
+          padding: '16px',
+          boxShadow: '0 2px 4px rgba(0,0,0,0.02)',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between'
+        }}>
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+              <span style={{ fontSize: '13px', fontWeight: '800', color: '#6b21a8' }}>
+                অন্যান্য MFS
+              </span>
+              <div style={{ background: '#faf5ff', padding: '6px', borderRadius: '8px', color: '#9333ea' }}>
+                {getAccountIcon('other_mfs')}
+              </div>
+            </div>
+            <div style={{ fontSize: '22px', fontWeight: '900', color: '#0f172a' }}>
+              {formatCurrency(balances.other_mfs)}
+            </div>
+            <span style={{ fontSize: '11px', color: '#64748b' }}>রকেট, উপায়, ট্যাপ ও অন্যান্য MFS</span>
+          </div>
+          {showActions && (
+            <div style={{ marginTop: '10px', paddingTop: '8px', borderTop: '1px dashed #e2e8f0' }}>
+              <button
+                onClick={() => {
+                  setTransferDefaults({ from: 'other_mfs', to: 'bank', initialFromBankId: null });
+                  setIsTransferOpen(true);
+                }}
+                style={{ background: 'none', border: 'none', color: '#9333ea', fontSize: '11px', fontWeight: '700', cursor: 'pointer', padding: 0 }}
+              >
+                ব্যাংকে ট্রান্সফার ➔
+              </button>
+            </div>
+          )}
+        </div>
+
         {/* 5. Agent Bank */}
         <div style={{
           background: '#ffffff',
@@ -519,7 +561,7 @@ const AccountBalancesCardGrid = ({ shopId, userProfile, isOwner = true, showActi
           </div>
           <div style={{ marginTop: '10px', paddingTop: '8px', borderTop: '1px solid rgba(255,255,255,0.15)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ fontSize: '11px', color: '#cbd5e1' }}>
-              {bankAccounts.length > 0 ? `${bankAccounts.length}টি ব্যাংক + ৫টি ওয়ালেট` : '৬টি সক্রিয় অ্যাকাউন্ট'}
+              {bankAccounts.length > 0 ? `${bankAccounts.length}টি ব্যাংক + ৬টি ওয়ালেট` : '৭টি সক্রিয় অ্যাকাউন্ট'}
             </span>
             <button
               onClick={() => setIsAddMoneyOpen(true)}

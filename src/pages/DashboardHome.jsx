@@ -227,6 +227,7 @@ const DashboardHome = () => {
     totalBankBalance +
     (Number(financialBalances.bkash) || 0) +
     (Number(financialBalances.nagad) || 0) +
+    (Number(financialBalances.other_mfs) || 0) +
     (Number(financialBalances.agent_bank) || 0) +
     (Number(financialBalances.flexiload) || 0);
 
