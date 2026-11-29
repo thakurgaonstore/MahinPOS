@@ -29,7 +29,8 @@ import {
   MdAssignmentReturn,
   MdRequestQuote,
   MdNotificationsActive,
-  MdPhoneAndroid
+  MdPhoneAndroid,
+  MdInbox
 } from 'react-icons/md';
 
 const DashboardLayout = () => {
@@ -42,6 +43,7 @@ const DashboardLayout = () => {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [lowStockCount, setLowStockCount] = useState(0);
+  const [pendingShiftReports, setPendingShiftReports] = useState(0);
 
   const shopId = userProfile?.shopId || 'main-shop';
   const role = userProfile?.role || 'cashier';
@@ -97,6 +99,23 @@ const DashboardLayout = () => {
     }
   }, [shopId]);
 
+  // Realtime pending shift handover reports tracker for Shop Admin & Manager
+  useEffect(() => {
+    if (!shopId) return;
+    try {
+      const unsub = onSnapshot(collection(db, 'shops', shopId, 'shift_handovers'), (snapshot) => {
+        let pending = 0;
+        snapshot.forEach((d) => {
+          if ((d.data().status || 'pending') !== 'verified') pending++;
+        });
+        setPendingShiftReports(pending);
+      }, () => {});
+      return () => unsub();
+    } catch (e) {
+      console.warn("Shift report tracker error:", e);
+    }
+  }, [shopId]);
+
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
       document.documentElement.requestFullscreen().catch(() => {});
@@ -145,6 +164,7 @@ const DashboardLayout = () => {
     { name: 'কাস্টমার বাকি খাতা (Due)', path: '/dashboard/customer-dues', icon: <MdRequestQuote />, show: true },
     { name: 'মহাজন / সাপ্লায়ার খাতা', path: '/dashboard/suppliers', icon: <MdLocalShipping />, show: isManager || isAccountant },
     { name: 'দৈনিক ক্যাশ খাতা', path: '/dashboard/cash-register', icon: <MdPayments />, show: true },
+    { name: 'শিফট রিপোর্ট ইনবক্স', path: '/dashboard/shift-reports', icon: <MdInbox />, badge: pendingShiftReports > 0 ? pendingShiftReports : null, show: isManager },
     { name: 'নোটিফিকেশন ও SMS', path: '/dashboard/notifications', icon: <MdNotificationsActive />, show: isManager || isAccountant },
     { name: 'স্টাফ ও পেরোল (HR)', path: '/dashboard/staff', icon: <MdManageAccounts />, show: isOwner },
     { name: 'দোকান সেটিংস', path: '/dashboard/settings', icon: <MdSettings />, show: isOwner },

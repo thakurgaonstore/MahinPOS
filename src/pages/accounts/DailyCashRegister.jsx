@@ -160,21 +160,38 @@ const DailyCashRegister = () => {
     .filter((s) => isCashMethod(s.paymentMethod || 'Cash'))
     .reduce((a, s) => a + (Number(s.paidAmount) || 0), 0);
 
-  // Cash In from Customer Due Collections
+  // Credit / Due Sales (বাকি বিক্রি)
+  const dueSales = myTodaySales.reduce((a, s) => {
+    const due = s.dueAmount !== undefined
+      ? Number(s.dueAmount) || 0
+      : Math.max(0, (Number(s.totalAmount) || 0) - (Number(s.paidAmount) || 0));
+    return a + due;
+  }, 0);
+
+  // Digital Sales (বিকাশ/নগদ/কার্ড/ব্যাংক বিক্রি)
+  const digitalSales = myTodaySales
+    .filter((s) => !isCashMethod(s.paymentMethod || 'Cash') && !(s.paymentMethod || '').toLowerCase().includes('due'))
+    .reduce((a, s) => a + (Number(s.paidAmount) || 0), 0);
+
+  const totalSalesAmount = cashSales + dueSales + digitalSales;
+
+  // Customer Due Collections (নগদ + ডিজিটাল বাকি আদায়)
   const cashDueCollected = myTodayDueCollections
     .filter((d) => isCashMethod(d.paymentMethod || 'Cash'))
     .reduce((a, d) => a + (Number(d.paidAmount) || 0), 0);
 
-  // Digital Collections (bKash, Nagad, Card/Bank) for shift audit
-  const digitalCollected =
-    myTodaySales
-      .filter((s) => !isCashMethod(s.paymentMethod || 'Cash') && !(s.paymentMethod || '').toLowerCase().includes('due'))
-      .reduce((a, s) => a + (Number(s.paidAmount) || 0), 0) +
-    myTodayDueCollections
-      .filter((d) => !isCashMethod(d.paymentMethod || 'Cash'))
-      .reduce((a, d) => a + (Number(d.paidAmount) || 0), 0);
+  const digitalDueCollected = myTodayDueCollections
+    .filter((d) => !isCashMethod(d.paymentMethod || 'Cash'))
+    .reduce((a, d) => a + (Number(d.paidAmount) || 0), 0);
 
-  // Cash Out from Returns / Refunds
+  const totalDueCollected = cashDueCollected + digitalDueCollected;
+
+  // Digital Collections (bKash, Nagad, Card/Bank) for shift audit
+  const digitalCollected = digitalSales + digitalDueCollected;
+
+  // Returns & Refunds
+  const returnCount = myTodayReturns.length;
+  const totalReturnAmount = myTodayReturns.reduce((a, r) => a + (Number(r.totalRefundAmount) || 0), 0);
   const cashRefunds = myTodayReturns
     .filter((r) => isCashMethod(r.refundMethod || 'Cash'))
     .reduce((a, r) => a + (Number(r.totalRefundAmount) || 0), 0);
@@ -195,7 +212,7 @@ const DailyCashRegister = () => {
   };
 
   const handleSubmitHandover = async () => {
-    if (!window.confirm(`আপনি কি দিনশেষ ক্যাশ ${formatCurrency(closingCash)} বুঝিয়ে দেওয়ার এন্ট্রি সেভ করতে চান?`)) return;
+    if (!window.confirm(`আপনি কি ডিউটি শেষের রিপোর্ট ও নগদ ক্যাশ ${formatCurrency(closingCash)} Shop Admin/Manager-এর ইনবক্সে জমা দিতে চান?`)) return;
     setSubmittingHandover(true);
     try {
       await addDoc(collection(db, 'shops', shopId, 'shift_handovers'), {
@@ -204,16 +221,24 @@ const DailyCashRegister = () => {
         role,
         openingCash: numOpening,
         cashSales,
+        dueSales,
+        digitalSales,
+        totalSalesAmount,
+        salesCount: myTodaySales.length,
         cashDueCollected,
+        digitalDueCollected,
+        totalDueCollected,
         digitalCollected,
+        returnCount,
+        totalReturnAmount,
         cashRefunds,
         handoverCash: closingCash,
-        salesCount: myTodaySales.length,
         note: handoverNote.trim(),
+        status: 'pending',
         date: new Date().toISOString().slice(0, 10),
         createdAt: serverTimestamp()
       });
-      toast.success('ডিউটি শেষে ক্যাশ হিসাব সফলভাবে জমা দেওয়া হয়েছে!');
+      toast.success('ডিউটি রিপোর্ট সফলভাবে Shop Admin / Manager-এর ইনবক্সে পাঠানো হয়েছে!');
       setHandoverNote('');
     } catch (err) {
       console.error('Handover error:', err);
@@ -321,7 +346,10 @@ const DailyCashRegister = () => {
             </span>
             <div style={{ fontSize: '20px', fontWeight: '800', color: '#15803d', marginTop: '4px' }}>+{formatCurrency(totalCashIn)}</div>
             <div style={{ fontSize: '11px', color: '#166534', marginTop: '2px' }}>
-              বিক্রয়: {formatCurrency(cashSales)} | বাকি আদায়: {formatCurrency(cashDueCollected)}
+              নগদ বিক্রি: {formatCurrency(cashSales)} | বাকি বিক্রি: {formatCurrency(dueSales)}
+            </div>
+            <div style={{ fontSize: '11px', color: '#166534', marginTop: '2px' }}>
+              বাকি আদায় (নগদ): {formatCurrency(cashDueCollected)}{digitalDueCollected > 0 ? ` | ডিজিটাল: ${formatCurrency(digitalDueCollected)}` : ''}
             </div>
           </div>
 
@@ -409,10 +437,11 @@ const DailyCashRegister = () => {
                 <th>সময়</th>
                 <th>কর্মী / সেলসম্যান</th>
                 <th>শুরুর ক্যাশ</th>
-                <th>নগদ কালেকশন</th>
-                <th>রিটার্ন ফেরত</th>
+                <th>নগদ / বাকি বিক্রি</th>
+                <th>বাকি আদায়</th>
+                <th>রিটার্ন + রিফান্ড</th>
                 <th>জমাকৃত ক্যাশ</th>
-                <th>নোট</th>
+                <th>স্ট্যাটাস</th>
               </tr>
             </thead>
             <tbody>
@@ -423,15 +452,33 @@ const DailyCashRegister = () => {
                     <td style={{ fontSize: '12px', color: '#64748b' }}>{formatDateTime(h.createdAt)}</td>
                     <td><b>{h.staffName}</b></td>
                     <td>{formatCurrency(h.openingCash || 0)}</td>
-                    <td style={{ color: '#059669', fontWeight: '700' }}>+{formatCurrency((h.cashSales || 0) + (h.cashDueCollected || 0))}</td>
+                    <td style={{ fontSize: '12px' }}>
+                      <span style={{ color: '#059669', fontWeight: '700' }}>নগদ: {formatCurrency(h.cashSales || 0)}</span>
+                      {Number(h.dueSales || 0) > 0 && (
+                        <div style={{ color: '#d97706', fontWeight: '600' }}>বাকি: {formatCurrency(h.dueSales)}</div>
+                      )}
+                    </td>
+                    <td style={{ color: '#2563eb', fontWeight: '700' }}>+{formatCurrency(h.totalDueCollected ?? h.cashDueCollected ?? 0)}</td>
                     <td style={{ color: '#dc2626' }}>-{formatCurrency(h.cashRefunds || 0)}</td>
                     <td style={{ fontWeight: '900', color: '#047857' }}>{formatCurrency(h.handoverCash || 0)}</td>
-                    <td style={{ fontSize: '12px', color: '#475569' }}>{h.note || '—'}</td>
+                    <td>
+                      <span style={{
+                        padding: '3px 8px',
+                        borderRadius: '6px',
+                        fontSize: '11px',
+                        fontWeight: '700',
+                        background: h.status === 'verified' ? '#ecfdf5' : '#fffbeb',
+                        color: h.status === 'verified' ? '#047857' : '#b45309',
+                        border: `1px solid ${h.status === 'verified' ? '#a7f3d0' : '#fde68a'}`
+                      }}>
+                        {h.status === 'verified' ? '✓ যাচাইকৃত' : '⏳ অপেক্ষমাণ'}
+                      </span>
+                    </td>
                   </tr>
                 ))}
               {handovers.length === 0 && (
                 <tr>
-                  <td colSpan="7" style={{ textAlign: 'center', padding: '20px', color: '#94a3b8' }}>
+                  <td colSpan="8" style={{ textAlign: 'center', padding: '20px', color: '#94a3b8' }}>
                     এখনো কোনো শিফট হ্যান্ডওভার রেকর্ড নেই
                   </td>
                 </tr>
