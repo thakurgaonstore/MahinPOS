@@ -7,6 +7,9 @@ import {
   limit,
   doc,
   updateDoc,
+  getDocs,
+  where,
+  writeBatch,
   serverTimestamp
 } from 'firebase/firestore';
 import { db } from '../../firebase/config';
@@ -32,10 +35,18 @@ const ShiftReportsInbox = () => {
   const [reports, setReports] = useState([]);
   const [shopInfo, setShopInfo] = useState({});
   const [filterStatus, setFilterStatus] = useState('all'); // 'all' | 'pending' | 'verified'
+  const [selectedSalesman, setSelectedSalesman] = useState('all');
+  const [selectedMonth, setSelectedMonth] = useState('all'); // 'all' (2 months) | 'current' | 'previous'
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedReport, setSelectedReport] = useState(null);
   const [verifyNote, setVerifyNote] = useState('');
   const [verifyingId, setVerifyingId] = useState(null);
+
+  const now = new Date();
+  const currentMonthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const prevMonthDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const prevMonthPrefix = `${prevMonthDate.getFullYear()}-${String(prevMonthDate.getMonth() + 1).padStart(2, '0')}`;
+  const retentionCutoffDate = `${prevMonthPrefix}-01`;
 
   useEffect(() => {
     if (!shopId) return;
@@ -47,7 +58,7 @@ const ShiftReportsInbox = () => {
     const q = query(
       collection(db, 'shops', shopId, 'shift_handovers'),
       orderBy('createdAt', 'desc'),
-      limit(100)
+      limit(250)
     );
     const unsubReports = onSnapshot(q, (snap) => {
       const list = [];
@@ -59,6 +70,25 @@ const ShiftReportsInbox = () => {
     }, (err) => {
       console.error('Shift reports listener error:', err);
     });
+
+    // Auto-delete shift handovers older than 2 months (keep current + previous month; incentives remain untouched in sales/staff)
+    (async () => {
+      try {
+        const oldQ = query(
+          collection(db, 'shops', shopId, 'shift_handovers'),
+          where('date', '<', retentionCutoffDate),
+          limit(100)
+        );
+        const oldSnap = await getDocs(oldQ);
+        if (!oldSnap.empty) {
+          const batch = writeBatch(db);
+          oldSnap.forEach((d) => batch.delete(d.ref));
+          await batch.commit();
+        }
+      } catch (e) {
+        console.warn('Shift handover 2-month auto-cleanup skipped:', e);
+      }
+    })();
 
     return () => {
       unsubShop();
@@ -74,12 +104,16 @@ const ShiftReportsInbox = () => {
     }
   }, [reports]);
 
+  const salesmanNames = Array.from(new Set(reports.map((r) => r.staffName).filter(Boolean)));
   const pendingCount = reports.filter((r) => (r.status || 'pending') !== 'verified').length;
 
   const filteredReports = reports.filter((r) => {
     const status = r.status || 'pending';
     if (filterStatus === 'pending' && status === 'verified') return false;
     if (filterStatus === 'verified' && status !== 'verified') return false;
+    if (selectedSalesman !== 'all' && r.staffName !== selectedSalesman) return false;
+    if (selectedMonth === 'current' && !(r.date || '').startsWith(currentMonthPrefix)) return false;
+    if (selectedMonth === 'previous' && !(r.date || '').startsWith(prevMonthPrefix)) return false;
     if (searchTerm.trim()) {
       const q = searchTerm.toLowerCase();
       const nameMatch = (r.staffName || '').toLowerCase().includes(q);
@@ -88,6 +122,17 @@ const ShiftReportsInbox = () => {
     }
     return true;
   });
+
+  const summaryTotals = filteredReports.reduce(
+    (acc, r) => ({
+      cashSales: acc.cashSales + (Number(r.cashSales) || 0),
+      dueSales: acc.dueSales + (Number(r.dueSales) || 0),
+      dueCollected: acc.dueCollected + (Number(r.totalDueCollected ?? r.cashDueCollected) || 0),
+      cashRefunds: acc.cashRefunds + (Number(r.cashRefunds) || 0),
+      handoverCash: acc.handoverCash + (Number(r.handoverCash) || 0)
+    }),
+    { cashSales: 0, dueSales: 0, dueCollected: 0, cashRefunds: 0, handoverCash: 0 }
+  );
 
   const handleVerifyReport = async (report) => {
     if (!window.confirm(`${report.staffName}-এর জমাকৃত ক্যাশ ${formatCurrency(report.handoverCash || 0)} বুঝে পেয়েছেন ও যাচাই করতে চান?`)) {
@@ -287,22 +332,24 @@ const ShiftReportsInbox = () => {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `Shift_Handover_Reports_${new Date().toISOString().slice(0, 10)}.csv`;
+    const staffTag = selectedSalesman !== 'all' ? `_${selectedSalesman.replace(/\s+/g, '_')}` : '';
+    const monthTag = selectedMonth === 'current' ? `_${currentMonthPrefix}` : selectedMonth === 'previous' ? `_${prevMonthPrefix}` : '';
+    link.download = `Shift_Reports${staffTag}${monthTag}_${new Date().toISOString().slice(0, 10)}.csv`;
     link.click();
     URL.revokeObjectURL(url);
     toast.success('রিপোর্ট CSV হিসেবে সেভ করা হয়েছে!');
   };
 
   return (
-    <div>
+    <div style={{ paddingTop: '4px' }}>
       {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '20px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
         <div>
-          <h1 style={{ fontSize: '24px', fontWeight: '800', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
+          <h1 style={{ fontSize: '23px', fontWeight: '800', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
             <MdInbox color="#2563eb" /> শিফট রিপোর্ট ইনবক্স (Shift Handover Inbox)
           </h1>
-          <p style={{ fontSize: '14px', color: '#64748b', margin: '4px 0 0' }}>
-            সেলসম্যানদের ডিউটি শেষের নগদ বিক্রি, বাকি বিক্রি, রিটার্ন+রিফান্ড, বাকি আদায় ও জমাকৃত ক্যাশ রিপোর্ট যাচাই, প্রিন্ট ও সেভ করুন
+          <p style={{ fontSize: '13px', color: '#64748b', margin: '4px 0 0' }}>
+            প্রতি সেলসম্যানের চলতি + গত মাসের (২ মাসের) রিপোর্ট সংরক্ষিত থাকে; আগেরগুলো অটো ডিলিট হয় (ইনসেন্টিভ হিসাব ড্যাশবোর্ডে অক্ষুণ্ণ থাকবে)
           </p>
         </div>
         <button
@@ -322,7 +369,8 @@ const ShiftReportsInbox = () => {
             gap: '6px'
           }}
         >
-          <MdDownload size={18} color="#059669" /> সব রিপোর্ট সেভ করুন (CSV)
+          <MdDownload size={18} color="#059669" />
+          {selectedSalesman !== 'all' ? `${selectedSalesman}-এর রিপোর্ট সেভ (CSV)` : 'সেলসম্যান/সকল রিপোর্ট সেভ (CSV)'}
         </button>
       </div>
 
@@ -332,16 +380,16 @@ const ShiftReportsInbox = () => {
         justifyContent: 'space-between',
         alignItems: 'center',
         flexWrap: 'wrap',
-        gap: '12px',
-        marginBottom: '18px',
+        gap: '10px',
+        marginBottom: '14px',
         background: '#ffffff',
-        padding: '14px 16px',
+        padding: '12px 16px',
         borderRadius: '14px',
         border: '1px solid #e2e8f0'
       }}>
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
           {[
-            { key: 'all', label: `সকল রিপোর্ট (${reports.length})` },
+            { key: 'all', label: `সকল (${reports.length})` },
             { key: 'pending', label: `অপেক্ষমাণ (${pendingCount})`, highlight: pendingCount > 0 },
             { key: 'verified', label: `যাচাইকৃত (${reports.length - pendingCount})` }
           ].map((tab) => (
@@ -349,13 +397,13 @@ const ShiftReportsInbox = () => {
               key={tab.key}
               onClick={() => setFilterStatus(tab.key)}
               style={{
-                padding: '7px 14px',
+                padding: '6px 12px',
                 borderRadius: '8px',
                 border: filterStatus === tab.key ? 'none' : '1px solid #e2e8f0',
                 background: filterStatus === tab.key ? '#2563eb' : tab.highlight ? '#fef2f2' : '#f8fafc',
                 color: filterStatus === tab.key ? '#ffffff' : tab.highlight ? '#dc2626' : '#334155',
                 fontWeight: '700',
-                fontSize: '13px',
+                fontSize: '12px',
                 cursor: 'pointer'
               }}
             >
@@ -364,22 +412,69 @@ const ShiftReportsInbox = () => {
           ))}
         </div>
 
-        <div style={{ position: 'relative', minWidth: '240px', flex: '0 1 280px' }}>
-          <MdSearch size={18} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
-          <input
-            type="text"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="সেলসম্যানের নাম বা তারিখ (YYYY-MM-DD)..."
-            style={{
-              width: '100%',
-              padding: '8px 12px 8px 34px',
-              borderRadius: '8px',
-              border: '1px solid #cbd5e1',
-              fontSize: '13px',
-              outline: 'none'
-            }}
-          />
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+          <select
+            value={selectedSalesman}
+            onChange={(e) => setSelectedSalesman(e.target.value)}
+            style={{ padding: '7px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '12px', fontWeight: '700', background: '#fff' }}
+          >
+            <option value="all">সকল সেলসম্যান</option>
+            {salesmanNames.map((name) => (
+              <option key={name} value={name}>{name}</option>
+            ))}
+          </select>
+
+          <select
+            value={selectedMonth}
+            onChange={(e) => setSelectedMonth(e.target.value)}
+            style={{ padding: '7px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '12px', fontWeight: '700', background: '#fff' }}
+          >
+            <option value="all">২ মাস (চলতি + গত মাস)</option>
+            <option value="current">চলতি মাস ({currentMonthPrefix})</option>
+            <option value="previous">গত মাস ({prevMonthPrefix})</option>
+          </select>
+
+          <div style={{ position: 'relative', minWidth: '180px' }}>
+            <MdSearch size={17} style={{ position: 'absolute', left: '9px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="নাম বা তারিখ..."
+              style={{
+                width: '100%',
+                padding: '7px 10px 7px 30px',
+                borderRadius: '8px',
+                border: '1px solid #cbd5e1',
+                fontSize: '12px',
+                outline: 'none'
+              }}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Salesman / Period Summary Strip */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px', marginBottom: '16px' }}>
+        <div style={{ background: '#f8fafc', padding: '10px 14px', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+          <div style={{ fontSize: '11px', color: '#64748b', fontWeight: '700' }}>মোট শিফট</div>
+          <div style={{ fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>{filteredReports.length} টি</div>
+        </div>
+        <div style={{ background: '#f0fdf4', padding: '10px 14px', borderRadius: '10px', border: '1px solid #bbf7d0' }}>
+          <div style={{ fontSize: '11px', color: '#15803d', fontWeight: '700' }}>মোট নগদ বিক্রি</div>
+          <div style={{ fontSize: '16px', fontWeight: '800', color: '#15803d' }}>{formatCurrency(summaryTotals.cashSales)}</div>
+        </div>
+        <div style={{ background: '#fffbeb', padding: '10px 14px', borderRadius: '10px', border: '1px solid #fde68a' }}>
+          <div style={{ fontSize: '11px', color: '#b45309', fontWeight: '700' }}>মোট বাকি বিক্রি</div>
+          <div style={{ fontSize: '16px', fontWeight: '800', color: '#b45309' }}>{formatCurrency(summaryTotals.dueSales)}</div>
+        </div>
+        <div style={{ background: '#eff6ff', padding: '10px 14px', borderRadius: '10px', border: '1px solid #bfdbfe' }}>
+          <div style={{ fontSize: '11px', color: '#1d4ed8', fontWeight: '700' }}>মোট বাকি আদায়</div>
+          <div style={{ fontSize: '16px', fontWeight: '800', color: '#1d4ed8' }}>{formatCurrency(summaryTotals.dueCollected)}</div>
+        </div>
+        <div style={{ background: '#ecfdf5', padding: '10px 14px', borderRadius: '10px', border: '1px solid #6ee7b7' }}>
+          <div style={{ fontSize: '11px', color: '#047857', fontWeight: '800' }}>মোট জমাকৃত ক্যাশ</div>
+          <div style={{ fontSize: '17px', fontWeight: '900', color: '#047857' }}>{formatCurrency(summaryTotals.handoverCash)}</div>
         </div>
       </div>
 
