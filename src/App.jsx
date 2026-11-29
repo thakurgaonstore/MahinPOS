@@ -110,7 +110,7 @@ function App() {
                 <Route
                   path="/dashboard"
                   element={
-                    <ProtectedRoute allowedRoles={['super_admin', 'shop_admin', 'manager', 'cashier', 'accountant', 'staff']}>
+                    <ProtectedRoute allowedRoles={['super_admin', 'shop_admin', 'manager', 'cashier', 'salesman', 'accountant', 'staff']}>
                       <DashboardLayout />
                     </ProtectedRoute>
                   }
@@ -137,7 +137,7 @@ function App() {
                 <Route
                   path="/salesman-app"
                   element={
-                    <ProtectedRoute allowedRoles={['super_admin', 'shop_admin', 'manager', 'cashier', 'accountant', 'staff']}>
+                    <ProtectedRoute allowedRoles={['super_admin', 'shop_admin', 'manager', 'cashier', 'salesman', 'accountant', 'staff']}>
                       <SalesmanPWA />
                     </ProtectedRoute>
                   }

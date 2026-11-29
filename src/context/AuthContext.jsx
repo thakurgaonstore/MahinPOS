@@ -152,13 +152,6 @@ export const AuthProvider = ({ children }) => {
         return { success: false, message: 'ভুল পাসওয়ার্ড! অনুগ্রহ করে সঠিক পাসওয়ার্ড দিন।' };
       }
 
-      // Establish Firebase Auth session so strict firestore.rules work for staff too
-      try {
-        await signInAnonymously(getActiveAuth());
-      } catch (anonErr) {
-        console.warn("Anonymous auth notice (enable Anonymous Sign-In in Firebase Console for staff rules):", anonErr?.code);
-      }
-
       // Staff authenticated!
       const staffUser = {
         uid: staffDoc.id,
@@ -168,7 +161,7 @@ export const AuthProvider = ({ children }) => {
       };
 
       const staffProfile = {
-        role: data.role || 'cashier', // 'manager', 'cashier', 'accountant', 'staff'
+        role: data.role || 'cashier', // 'manager', 'cashier', 'salesman', 'accountant', 'staff'
         shopId: cleanShopCode,
         shopName: sData.shopName || sData.name || 'Mahin POS Store',
         name: data.name,
@@ -180,6 +173,13 @@ export const AuthProvider = ({ children }) => {
       localStorage.setItem('staffAuth_pos', JSON.stringify({ staffUser, staffProfile }));
       localStorage.setItem('lastShopId_pos', cleanShopCode);
       localStorage.setItem('mahinpos_last_active_time', String(Date.now()));
+
+      // Establish Firebase Auth session AFTER storing staffAuth_pos so onAuthStateChanged preserves staff role
+      try {
+        await signInAnonymously(getActiveAuth());
+      } catch (anonErr) {
+        console.warn("Anonymous auth notice (enable Anonymous Sign-In in Firebase Console for staff rules):", anonErr?.code);
+      }
 
       setCurrentUser(staffUser);
       setUserProfile(staffProfile);
@@ -300,11 +300,19 @@ export const AuthProvider = ({ children }) => {
   // Listen for Firebase Auth state changes
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      // Check if staff session is active
+      // Check if staff session is active (including when Firebase Anonymous Auth is signed in for staff)
       const staffSession = getInitialStaff();
-      if (staffSession && !user) {
+      if (staffSession && (!user || user.isAnonymous)) {
         setCurrentUser(staffSession.staffUser);
         setUserProfile(staffSession.staffProfile);
+        setLoading(false);
+        return;
+      }
+
+      // Never allow an unlinked anonymous session to fall back to shop_admin
+      if (user && user.isAnonymous) {
+        setCurrentUser(null);
+        setUserProfile(null);
         setLoading(false);
         return;
       }
