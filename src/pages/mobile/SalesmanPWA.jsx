@@ -69,6 +69,7 @@ const SalesmanPWA = () => {
   const [pricingTier, setPricingTier] = useState('retail');
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [customerSearch, setCustomerSearch] = useState('');
+  const [checkoutCustomerSearch, setCheckoutCustomerSearch] = useState('');
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isAddCustomerOpen, setIsAddCustomerOpen] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState('Cash');
@@ -274,6 +275,9 @@ const SalesmanPWA = () => {
 
   const subtotal = cart.reduce((sum, i) => sum + i.total, 0);
   const grandTotal = Math.max(0, Math.round((subtotal - (Number(discountVal) || 0)) * 100) / 100);
+  const isRetailSale = pricingTier === 'retail';
+  const pointsEarnRate = Number(shopConfig?.pointsEarnRate) || 100;
+  const pointsEarned = selectedCustomer?.id && isRetailSale ? Math.floor(grandTotal / pointsEarnRate) : 0;
   const numericPaid = paidAmount === '' ? grandTotal : Math.max(0, Number(paidAmount) || 0);
   const actualPaid = paymentMethod === 'Due' ? 0 : Math.min(grandTotal, numericPaid);
   const actualDue = paymentMethod === 'Due' ? grandTotal : Math.max(0, Math.round((grandTotal - actualPaid) * 100) / 100);
@@ -341,7 +345,7 @@ const SalesmanPWA = () => {
         customerName: selectedCustomer?.name || 'সাধারণ ক্রেতা',
         customerPhone: selectedCustomer?.phone || '',
         customerAddress: selectedCustomer?.address || '',
-        pointsEarned: 0,
+        pointsEarned,
         cashierId: currentUser?.uid || '',
         cashierName: salesmanName,
         salesmanId: loggedInStaff?.id || userProfile?.staffId || currentUser?.uid || '',
@@ -361,12 +365,16 @@ const SalesmanPWA = () => {
       });
 
       if (selectedCustomer?.id) {
-        batch.update(doc(db, 'shops', shopId, 'customers', selectedCustomer.id), {
+        const custUpdate = {
           totalPurchases: increment(grandTotal),
           dueAmount: increment(actualDue),
           updatedAt: serverTimestamp(),
           lastTransactionAt: serverTimestamp()
-        });
+        };
+        if (pointsEarned > 0) {
+          custUpdate.rewardPoints = increment(pointsEarned);
+        }
+        batch.update(doc(db, 'shops', shopId, 'customers', selectedCustomer.id), custUpdate);
 
         if (actualDue > 0) {
           batch.set(doc(collection(db, 'shops', shopId, 'customer_transactions')), {
@@ -947,22 +955,82 @@ const SalesmanPWA = () => {
               ))}
             </div>
 
-            {/* Customer Select */}
+            {/* Customer Search by Mobile / Name & Select */}
             <div style={{ marginBottom: '12px' }}>
-              <label style={{ fontSize: '12px', fontWeight: '700', display: 'block', marginBottom: '4px' }}>কাস্টমার (বাকির জন্য আবশ্যক)</label>
-              <div style={{ display: 'flex', gap: '6px' }}>
-                <select
-                  value={selectedCustomer?.id || ''}
-                  onChange={(e) => setSelectedCustomer(customers.find((c) => c.id === e.target.value) || null)}
-                  style={{ flex: 1, padding: '8px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px' }}
-                >
-                  <option value="">সাধারণ ক্রেতা (Walk-in)</option>
-                  {customers.map((c) => (
-                    <option key={c.id} value={c.id}>{c.name} ({c.phone})</option>
-                  ))}
-                </select>
-                <button onClick={() => setIsAddCustomerOpen(true)} style={{ padding: '8px 12px', borderRadius: '8px', border: 'none', background: '#eff6ff', color: '#2563eb', fontWeight: '700' }}>+ নতুন</button>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                <label style={{ fontSize: '12px', fontWeight: '700' }}>কাস্টমার (মোবাইল নম্বর বা নাম দিয়ে খুঁজুন)</label>
+                {pointsEarned > 0 && (
+                  <span style={{ fontSize: '11px', fontWeight: '800', color: '#059669', background: '#ecfdf5', padding: '2px 8px', borderRadius: '6px' }}>
+                    🎁 +{pointsEarned} পয়েন্ট
+                  </span>
+                )}
               </div>
+
+              {selectedCustomer ? (
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#eff6ff', border: '1px solid #bfdbfe', padding: '8px 10px', borderRadius: '8px' }}>
+                  <div>
+                    <div style={{ fontWeight: '800', fontSize: '13px', color: '#1e3a8a' }}>{selectedCustomer.name}</div>
+                    <div style={{ fontSize: '11px', color: '#3b82f6' }}>
+                      {selectedCustomer.phone} • পয়েন্ট: {Number(selectedCustomer.rewardPoints) || 0} • বাকি: {formatCurrency(selectedCustomer.dueAmount || 0)}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => { setSelectedCustomer(null); setCheckoutCustomerSearch(''); }}
+                    style={{ background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '4px 8px', fontSize: '11px', fontWeight: '700', cursor: 'pointer', color: '#dc2626' }}
+                  >
+                    পরিবর্তন
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <div style={{ display: 'flex', gap: '6px' }}>
+                    <div style={{ position: 'relative', flex: 1 }}>
+                      <MdSearch size={16} style={{ position: 'absolute', left: '9px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+                      <input
+                        type="text"
+                        value={checkoutCustomerSearch}
+                        onChange={(e) => setCheckoutCustomerSearch(e.target.value)}
+                        placeholder="মোবাইল নম্বর বা নাম লিখুন (খালি রাখলে Walk-in)..."
+                        style={{ width: '100%', padding: '8px 10px 8px 30px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px' }}
+                      />
+                    </div>
+                    <button type="button" onClick={() => setIsAddCustomerOpen(true)} style={{ padding: '8px 12px', borderRadius: '8px', border: 'none', background: '#eff6ff', color: '#2563eb', fontWeight: '700', fontSize: '12px', cursor: 'pointer' }}>+ নতুন</button>
+                  </div>
+
+                  {checkoutCustomerSearch.trim() && (
+                    <div style={{ marginTop: '6px', maxHeight: '140px', overflowY: 'auto', border: '1px solid #e2e8f0', borderRadius: '8px', background: '#f8fafc' }}>
+                      {customers
+                        .filter((c) => {
+                          const q = checkoutCustomerSearch.toLowerCase();
+                          return (c.phone || '').includes(q) || (c.name || '').toLowerCase().includes(q);
+                        })
+                        .slice(0, 15)
+                        .map((c) => (
+                          <div
+                            key={c.id}
+                            onClick={() => { setSelectedCustomer(c); setCheckoutCustomerSearch(''); }}
+                            style={{ padding: '8px 10px', borderBottom: '1px solid #e2e8f0', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px' }}
+                          >
+                            <div>
+                              <strong style={{ color: '#0f172a' }}>{c.name}</strong>
+                              <span style={{ color: '#64748b', marginLeft: '6px' }}>{c.phone}</span>
+                            </div>
+                            <span style={{ color: '#059669', fontWeight: '700' }}>🎁 {Number(c.rewardPoints) || 0}</span>
+                          </div>
+                        ))}
+                      {customers.filter((c) => {
+                        const q = checkoutCustomerSearch.toLowerCase();
+                        return (c.phone || '').includes(q) || (c.name || '').toLowerCase().includes(q);
+                      }).length === 0 && (
+                        <div style={{ padding: '10px', textAlign: 'center', fontSize: '12px', color: '#64748b' }}>
+                          কোনো কাস্টমার পাওয়া যায়নি — "+ নতুন" বাটনে যোগ করুন
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </>
+              )}
             </div>
 
             {/* Discount, Payment Method, Paid Amount */}
