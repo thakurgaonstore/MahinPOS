@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { resolveCustomDomain } from '../utils/domainResolver';
 import { toast } from 'react-hot-toast';
 import { sendPasswordResetEmail } from 'firebase/auth';
 import { auth } from '../firebase/config';
@@ -36,6 +37,19 @@ const Login = () => {
   const [phone, setPhone] = useState('');
 
   const [loading, setLoading] = useState(false);
+  const [customTenant, setCustomTenant] = useState(null);
+
+  useEffect(() => {
+    let mounted = true;
+    resolveCustomDomain()
+      .then((tenant) => {
+        if (mounted && tenant?.shopId) setCustomTenant(tenant);
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   // Forgot password modal state
   const [showForgotPassword, setShowForgotPassword] = useState(false);
