@@ -14,8 +14,9 @@ import { db } from '../../firebase/config';
 import { useAuth } from '../../context/AuthContext';
 import { formatCurrency, formatDate } from '../../utils/formatters';
 import { toast } from 'react-hot-toast';
-import { MdAddCircle, MdDelete, MdTrendingUp, MdSearch, MdAccountBalanceWallet } from 'react-icons/md';
+import { MdAddCircle, MdDelete, MdTrendingUp, MdSearch, MdAccountBalanceWallet, MdDeleteSweep, MdFlashOn } from 'react-icons/md';
 import { ACCOUNT_KEYS, creditAccountFromOtherIncome, debitAccountFromExpense } from '../../utils/financialAccountsManager';
+import DataArchiveModal from '../settings/DataArchiveModal';
 
 const INCOME_CATEGORIES = [
   'বিকাশ / নগদ / MFS কমিশন',
@@ -29,6 +30,8 @@ const INCOME_CATEGORIES = [
 const OtherIncomeManager = () => {
   const { userProfile } = useAuth();
   const shopId = userProfile?.shopId || 'main-shop';
+  const role = userProfile?.role || 'cashier';
+  const isOwner = role === 'shop_admin' || role === 'manager' || userProfile?.isImpersonating;
   const operatorName = userProfile?.name || userProfile?.email || 'Admin';
 
   const [incomes, setIncomes] = useState([]);
@@ -39,6 +42,11 @@ const OtherIncomeManager = () => {
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [note, setNote] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
+  const [filterCategory, setFilterCategory] = useState('All');
+  const [timeRange, setTimeRange] = useState('month'); // 'month' | 'today' | 'year' | 'all'
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 25;
+  const [isArchiveModalOpen, setIsArchiveModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -122,7 +130,19 @@ const OtherIncomeManager = () => {
     .reduce((s, i) => s + (Number(i.amount) || 0), 0);
   const allTotal = incomes.reduce((s, i) => s + (Number(i.amount) || 0), 0);
 
+  const isMatchPeriod = (d) => {
+    if (!d) return true;
+    const parsed = d.toDate ? d.toDate() : new Date(d);
+    if (isNaN(parsed.getTime())) return true;
+    if (timeRange === 'today') return parsed.toDateString() === now.toDateString();
+    if (timeRange === 'month') return parsed.getMonth() === now.getMonth() && parsed.getFullYear() === now.getFullYear();
+    if (timeRange === 'year') return parsed.getFullYear() === now.getFullYear();
+    return true;
+  };
+
   const filteredIncomes = incomes.filter((i) => {
+    if (!isMatchPeriod(i.createdAt || i.date)) return false;
+    if (filterCategory !== 'All' && i.category !== filterCategory) return false;
     if (!searchTerm.trim()) return true;
     const q = searchTerm.toLowerCase();
     return (
@@ -132,16 +152,46 @@ const OtherIncomeManager = () => {
     );
   });
 
+  const totalPages = Math.max(1, Math.ceil(filteredIncomes.length / itemsPerPage));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedIncomes = filteredIncomes.slice((safePage - 1) * itemsPerPage, safePage * itemsPerPage);
+
   return (
     <div>
       {/* Header */}
-      <div style={{ marginBottom: '20px' }}>
-        <h1 style={{ fontSize: '24px', fontWeight: '800', color: '#0f172a', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <MdTrendingUp color="#059669" /> অন্যান্য আয় ও কমিশন (Other Income — ১০০% লাভ)
-        </h1>
-        <p style={{ fontSize: '14px', color: '#64748b', margin: '4px 0 0' }}>
-          বিকাশ/নগদ/ফ্লেক্সিলোড/এজেন্ট ব্যাংক/MFS কমিশন, পুরাতন কার্টুন/পেপার বিক্রি বা যেকোনো অতিরিক্ত আয় এন্ট্রি করুন (সরাসরি নিট লাভে ও অ্যাকাউন্ট ব্যালান্সে যোগ হবে)
-        </p>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
+        <div>
+          <h1 style={{ fontSize: '24px', fontWeight: '800', color: '#0f172a', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <MdTrendingUp color="#059669" /> অন্যান্য আয় ও কমিশন (Other Income — ১০০% লাভ)
+          </h1>
+          <p style={{ fontSize: '14px', color: '#64748b', margin: '4px 0 0' }}>
+            বিকাশ/নগদ/ফ্লেক্সিলোড/এজেন্ট ব্যাংক/MFS কমিশন, পুরাতন কার্টুন/পেপার বিক্রি বা যেকোনো অতিরিক্ত আয় এন্ট্রি করুন (সরাসরি নিট লাভে ও অ্যাকাউন্ট ব্যালান্সে যোগ হবে)
+          </p>
+        </div>
+
+        {isOwner && (
+          <button
+            type="button"
+            onClick={() => setIsArchiveModalOpen(true)}
+            title="বিগত বছরের পুরাতন ইনভয়েস ও রেকর্ড ব্যাকআপ নিয়ে ডিলিট করুন (হিসাব ঠিক রেখে)"
+            style={{
+              padding: '9px 14px',
+              borderRadius: '8px',
+              border: '1px solid #fed7aa',
+              background: '#fff7ed',
+              color: '#c2410c',
+              fontWeight: '700',
+              fontSize: '12px',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              boxShadow: '0 1px 3px rgba(194, 65, 12, 0.1)'
+            }}
+          >
+            <MdDeleteSweep size={18} color="#ea580c" /> পুরাতন ডাটা আর্কাইভ / ডিলিট
+          </button>
+        )}
       </div>
 
       {/* Summary Cards */}
@@ -266,20 +316,62 @@ const OtherIncomeManager = () => {
 
         {/* Right: Income History Table */}
         <div style={{ background: '#ffffff', borderRadius: '16px', border: '1px solid #e2e8f0', padding: '20px' }}>
+          {/* Period Filter & Optimized 100-Record Badge */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
+            <div style={{ display: 'flex', background: '#f1f5f9', padding: '3px', borderRadius: '8px', gap: '4px', flexWrap: 'wrap' }}>
+              {[
+                { id: 'month', label: '📆 চলতি মাস' },
+                { id: 'today', label: '📅 আজ' },
+                { id: 'year', label: '📈 চলতি বছর' },
+                { id: 'all', label: '📊 সকল রেকর্ড' }
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => { setTimeRange(tab.id); setCurrentPage(1); }}
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: '6px',
+                    border: 'none',
+                    background: timeRange === tab.id ? '#2563eb' : 'transparent',
+                    color: timeRange === tab.id ? '#ffffff' : '#475569',
+                    fontSize: '12px',
+                    fontWeight: '700',
+                    cursor: 'pointer'
+                  }}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: '#059669', background: '#ecfdf5', padding: '4px 9px', borderRadius: '6px', fontWeight: '700' }}>
+              <MdFlashOn size={14} /> অপ্টিমাইজড ভিউ (সর্বশেষ ১০০ রেকর্ড | ৪টি পেজিনেশন)
+            </div>
+          </div>
+
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '14px' }}>
-            <h3 style={{ fontSize: '16px', fontWeight: '800', color: '#0f172a', margin: 0, display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <MdAccountBalanceWallet color="#2563eb" /> অন্যান্য আয়ের তালিকা ({filteredIncomes.length})
-            </h3>
-            <div style={{ position: 'relative', minWidth: '200px' }}>
+            <div style={{ position: 'relative', flex: 1, minWidth: '180px' }}>
               <MdSearch size={17} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
               <input
                 type="text"
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="খুঁজুন..."
-                style={{ width: '100%', padding: '7px 10px 7px 32px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '13px' }}
+                onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
+                placeholder="আয়ের নাম বা নোট দিয়ে খুঁজুন..."
+                style={{ width: '100%', padding: '7px 10px 7px 32px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '12px' }}
               />
             </div>
+
+            <select
+              value={filterCategory}
+              onChange={(e) => { setFilterCategory(e.target.value); setCurrentPage(1); }}
+              style={{ padding: '7px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '12px', background: '#fff', color: '#334155' }}
+            >
+              <option value="All">সকল খাত ({incomes.length})</option>
+              {INCOME_CATEGORIES.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
           </div>
 
           <div className="table-responsive">
@@ -294,7 +386,7 @@ const OtherIncomeManager = () => {
                 </tr>
               </thead>
               <tbody>
-                {filteredIncomes.map((item) => (
+                {paginatedIncomes.map((item) => (
                   <tr key={item.id}>
                     <td style={{ fontSize: '12px', color: '#64748b', whiteSpace: 'nowrap' }}>{formatDate(item.date || item.createdAt)}</td>
                     <td>
@@ -324,8 +416,54 @@ const OtherIncomeManager = () => {
               </tbody>
             </table>
           </div>
+
+          {/* Pagination (25 items per page, up to 4 pages for 100 transactions) */}
+          {totalPages > 1 && (
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '14px', flexWrap: 'wrap', gap: '10px', borderTop: '1px solid #f1f5f9', paddingTop: '12px' }}>
+              <span style={{ fontSize: '12px', color: '#64748b' }}>
+                দেখানো হচ্ছে {((safePage - 1) * itemsPerPage) + 1} - {Math.min(safePage * itemsPerPage, filteredIncomes.length)} / মোট {filteredIncomes.length} টি (পেজ {safePage} / {totalPages})
+              </span>
+              <div style={{ display: 'flex', gap: '5px', alignItems: 'center' }}>
+                <button
+                  type="button"
+                  disabled={safePage === 1}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  style={{ padding: '5px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', background: safePage === 1 ? '#f8fafc' : '#fff', color: safePage === 1 ? '#94a3b8' : '#334155', fontSize: '12px', fontWeight: '700', cursor: safePage === 1 ? 'not-allowed' : 'pointer' }}
+                >
+                  পূর্ববর্তী
+                </button>
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => (
+                  <button
+                    key={pageNum}
+                    type="button"
+                    onClick={() => setCurrentPage(pageNum)}
+                    style={{ padding: '5px 11px', borderRadius: '6px', border: '1px solid', borderColor: safePage === pageNum ? '#2563eb' : '#cbd5e1', background: safePage === pageNum ? '#2563eb' : '#fff', color: safePage === pageNum ? '#fff' : '#334155', fontSize: '12px', fontWeight: '800', cursor: 'pointer' }}
+                  >
+                    {pageNum}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  disabled={safePage === totalPages}
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  style={{ padding: '5px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', background: safePage === totalPages ? '#f8fafc' : '#fff', color: safePage === totalPages ? '#94a3b8' : '#334155', fontSize: '12px', fontWeight: '700', cursor: safePage === totalPages ? 'not-allowed' : 'pointer' }}
+                >
+                  পরবর্তী
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
+
+      {/* Data Archive & Old Records Safe Delete Modal */}
+      {isArchiveModalOpen && (
+        <DataArchiveModal
+          isOpen={isArchiveModalOpen}
+          onClose={() => setIsArchiveModalOpen(false)}
+          shopId={shopId}
+        />
+      )}
     </div>
   );
 };
