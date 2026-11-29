@@ -39,6 +39,7 @@ const LowStockAlerts = lazy(() => import('./pages/inventory/LowStockAlerts'));
 const BarcodePrintCenter = lazy(() => import('./pages/inventory/BarcodePrintCenter'));
 const AccountsDashboard = lazy(() => import('./pages/accounts/AccountsDashboard'));
 const ExpenseManager = lazy(() => import('./pages/accounts/ExpenseManager'));
+const OtherIncomeManager = lazy(() => import('./pages/accounts/OtherIncomeManager'));
 const CustomerManager = lazy(() => import('./pages/customers/CustomerManager'));
 const CustomerDueLedger = lazy(() => import('./pages/customers/CustomerDueLedger'));
 const SupplierLedger = lazy(() => import('./pages/accounts/SupplierLedger'));
@@ -125,6 +126,7 @@ function App() {
                   <Route path="barcodes" element={<ProtectedRoute allowedRoles={['super_admin', 'shop_admin', 'manager']}><BarcodePrintCenter /></ProtectedRoute>} />
                   <Route path="accounts" element={<ProtectedRoute allowedRoles={['super_admin', 'shop_admin', 'accountant']}><AccountsDashboard /></ProtectedRoute>} />
                   <Route path="expenses" element={<ProtectedRoute allowedRoles={['super_admin', 'shop_admin', 'accountant', 'manager']}><ExpenseManager /></ProtectedRoute>} />
+                  <Route path="other-income" element={<ProtectedRoute allowedRoles={['super_admin', 'shop_admin', 'manager']}><OtherIncomeManager /></ProtectedRoute>} />
                   <Route path="customers" element={<CustomerManager />} />
                   <Route path="customer-dues" element={<CustomerDueLedger />} />
                   <Route path="suppliers" element={<ProtectedRoute allowedRoles={['super_admin', 'shop_admin', 'manager', 'accountant']}><SupplierLedger /></ProtectedRoute>} />

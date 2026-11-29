@@ -323,6 +323,25 @@ export const debitAccountFromExpense = async (shopId, account, amount) => {
 };
 
 /**
+ * Auto-credit account when a pure-profit Other Income is recorded
+ */
+export const creditAccountFromOtherIncome = async (shopId, account, amount, title = '', operatorName = 'Admin') => {
+  const numAmount = Number(amount);
+  if (!shopId || !account || isNaN(numAmount) || numAmount <= 0) return;
+
+  try {
+    const balancesDocRef = doc(db, 'shops', shopId, 'financial_accounts', 'balances');
+    await setDoc(balancesDocRef, {
+      [account]: increment(numAmount),
+      updatedAt: serverTimestamp(),
+      lastUpdatedBy: operatorName
+    }, { merge: true });
+  } catch (err) {
+    console.warn("Auto-credit other income to account failed:", err);
+  }
+};
+
+/**
  * Subscribe to recent account transactions (Add Money, Transfers, Adjustments)
  */
 export const subscribeToAccountTransactions = (shopId, callback, limitCount = 30) => {

@@ -43,6 +43,7 @@ const AccountsDashboard = () => {
 
   const [sales, setSales] = useState([]);
   const [expenses, setExpenses] = useState([]);
+  const [otherIncomes, setOtherIncomes] = useState([]);
   const [stockLogs, setStockLogs] = useState([]);
   const [products, setProducts] = useState([]);
   const [archivedSummaries, setArchivedSummaries] = useState([]);
@@ -96,6 +97,14 @@ const AccountsDashboard = () => {
       setExpenses(list);
     });
 
+    // Realtime Other Incomes (100% pure profit)
+    const otherIncQuery = query(collection(db, 'shops', shopId, 'other_incomes'), orderBy('createdAt', 'desc'), limit(100));
+    const unsubOtherInc = onSnapshot(otherIncQuery, (snap) => {
+      const list = [];
+      snap.forEach((d) => list.push({ id: d.id, ...d.data() }));
+      setOtherIncomes(list);
+    }, () => {});
+
     // Realtime Stock Inward / Purchase Logs (latest 100)
     const stockQuery = query(collection(db, 'shops', shopId, 'stock_logs'), orderBy('createdAt', 'desc'), limit(100));
     const unsubStock = onSnapshot(stockQuery, (snap) => {
@@ -119,6 +128,7 @@ const AccountsDashboard = () => {
     return () => {
       unsubSales();
       unsubExp();
+      unsubOtherInc();
       unsubStock();
       unsubProds();
     };
@@ -151,6 +161,8 @@ const AccountsDashboard = () => {
 
   const filteredSales = sales.filter((s) => isMatchPeriod(s.createdAt));
   const filteredExpenses = expenses.filter((e) => isMatchPeriod(e.createdAt || e.date));
+  const filteredOtherIncomes = otherIncomes.filter((o) => isMatchPeriod(o.createdAt || o.date));
+  const liveOtherIncome = filteredOtherIncomes.reduce((acc, o) => acc + (Number(o.amount) || 0), 0);
   const filteredStockLogs = stockLogs.filter((l) => isMatchPeriod(l.createdAt));
 
   // Financial Calculations (Live Active Records)
@@ -286,7 +298,7 @@ const AccountsDashboard = () => {
   const totalCostOfGoods = liveCostOfGoods + archivedCOGS;
   const grossProfit = netRevenue - totalCostOfGoods;
   const totalExpenses = liveExpenses + archivedExp;
-  const netProfit = grossProfit - totalExpenses;
+  const netProfit = grossProfit + liveOtherIncome - totalExpenses;
   const totalInvoicesCount = filteredSales.length + archivedInvoicesCount;
 
   // Chart Data: Payment Breakdown
@@ -303,6 +315,7 @@ const AccountsDashboard = () => {
     { name: 'ফেরত', amount: totalReturns },
     { name: 'নিট বিক্রয়', amount: netRevenue },
     { name: 'ক্রয় খরচ (COGS)', amount: totalCostOfGoods },
+    { name: 'অন্যান্য আয়', amount: liveOtherIncome },
     { name: 'দোকান খরচ', amount: totalExpenses },
     { name: 'নিট লাভ', amount: Math.max(0, netProfit) }
   ];
@@ -566,6 +579,11 @@ const AccountsDashboard = () => {
           <span style={{ fontSize: '11px', fontWeight: '700', color: netProfit >= 0 ? '#059669' : '#dc2626' }}>
             {netProfit >= 0 ? '✓ নিট মুনাফা' : '✗ নিট ক্ষতি'} (মার্জিন: {netRevenue > 0 ? ((netProfit / netRevenue) * 100).toFixed(1) : 0}%)
           </span>
+          {liveOtherIncome > 0 && (
+            <div style={{ fontSize: '11px', color: '#047857', fontWeight: '700', marginTop: '3px' }}>
+              + অন্যান্য আয় (১০০% লাভ): {formatCurrency(liveOtherIncome)}
+            </div>
+          )}
         </div>
       </div>
 

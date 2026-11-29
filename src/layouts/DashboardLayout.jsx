@@ -160,6 +160,7 @@ const DashboardLayout = () => {
     { name: 'বারকোড স্টিকার প্রিন্ট', path: '/dashboard/barcodes', icon: <MdQrCode />, show: isManager },
     { name: 'হিসাব ও লাভ-ক্ষতি', path: '/dashboard/accounts', icon: <MdAccountBalance />, show: isAccountant },
     { name: 'খরচের খাতা', path: '/dashboard/expenses', icon: <MdReceipt />, show: isAccountant || isManager },
+    { name: 'অন্যান্য আয় (১০০% লাভ)', path: '/dashboard/other-income', icon: <MdPayments />, show: isManager },
     { name: 'গ্রাহক ও লয়্যালটি পয়েন্ট', path: '/dashboard/customers', icon: <MdPeople />, show: true },
     { name: 'কাস্টমার বাকি খাতা (Due)', path: '/dashboard/customer-dues', icon: <MdRequestQuote />, show: true },
     { name: 'মহাজন / সাপ্লায়ার খাতা', path: '/dashboard/suppliers', icon: <MdLocalShipping />, show: isManager || isAccountant },
